@@ -29,7 +29,6 @@ CONFIG_PACKAGE_luci-theme-argon
 CONFIG_PACKAGE_luci-ssl-openssl
 CONFIG_PACKAGE_libustream-openssl
 CONFIG_PACKAGE_kmod-bluetooth
-CONFIG_PACKAGE_kmod-btusb
 EOF
 
 if [ ${#missing[@]} -gt 0 ]; then
@@ -63,8 +62,6 @@ CONFIG_PACKAGE_miniupnpd-nftables
 CONFIG_PACKAGE_luci-app-ttyd
 CONFIG_PACKAGE_luci-app-filetransfer
 CONFIG_PACKAGE_kmod-bluetooth
-CONFIG_PACKAGE_kmod-btusb
-CONFIG_PACKAGE_kmod-bnep
 CONFIG_PACKAGE_bluez-daemon
 CONFIG_PACKAGE_bluez-utils
 CONFIG_PACKAGE_kmod-fs-exfat

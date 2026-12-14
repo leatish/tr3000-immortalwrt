@@ -120,6 +120,7 @@ jobs:
           make download -j8 || make download -j1 V=s
 
       - name: 编译
+        id: compile
         run: |
           set -euo pipefail
           cd openwrt
@@ -128,12 +129,14 @@ jobs:
           echo "编译结束"
           df -h /
 
-      - name: 编译失败诊断（仅失败时）
-        if: failure()
+      - name: 编译失败诊断（仅编译步骤失败时）
+        if: steps.compile.outcome == 'failure'
         run: |
           cd openwrt
-          echo "===== 重新执行 make，打印错误细节（ccache 命中，通常很快）====="
-          make -j1 V=s 2>&1 | tail -n 200 || true
+          echo "===== build.log 里的错误行 ====="
+          grep -nE 'Error [0-9]+|error:|check_data_file_clashes|opkg_install_cmd|No space left|Killed' build.log | tail -40 || true
+          echo "===== 重新执行 make 打印明细（最多 20 分钟）====="
+          timeout 1200 make -j1 V=s 2>&1 | tail -n 200 || true
 
       - name: 检查产物并改名
         run: |
