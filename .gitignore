@@ -23,3 +23,8 @@ ci_job_logs.zip
 .monitor_actions.py
 out-config
 ci2_*
+ci3_*
+ci[0-9]*_*
+buildlog*.zip
+ci*_logs.zip
+.*.py

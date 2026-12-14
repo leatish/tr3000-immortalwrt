@@ -124,9 +124,16 @@ jobs:
           set -euo pipefail
           cd openwrt
           export PATH="/usr/lib/ccache:$PATH"
-          make -j"$(nproc)" V=s 2>&1 | tee build.log
+          make -j"$(nproc)" 2>&1 | tee build.log
           echo "编译结束"
           df -h /
+
+      - name: 编译失败诊断（仅失败时）
+        if: failure()
+        run: |
+          cd openwrt
+          echo "===== 重新执行 make，打印错误细节（ccache 命中，通常很快）====="
+          make -j1 V=s 2>&1 | tail -n 200 || true
 
       - name: 检查产物并改名
         run: |

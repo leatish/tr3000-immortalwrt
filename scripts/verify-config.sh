@@ -26,6 +26,10 @@ CONFIG_PACKAGE_luci-proto-wireguard
 CONFIG_PACKAGE_kmod-usb3
 CONFIG_PACKAGE_kmod-tun
 CONFIG_PACKAGE_luci-theme-argon
+CONFIG_PACKAGE_luci-ssl-openssl
+CONFIG_PACKAGE_libustream-openssl
+CONFIG_PACKAGE_kmod-bluetooth
+CONFIG_PACKAGE_kmod-btusb
 EOF
 
 if [ ${#missing[@]} -gt 0 ]; then
@@ -78,5 +82,26 @@ if [ ${#extra[@]} -gt 0 ]; then
     echo "::warning::以下可选项没有进配置（包名可能变了，不影响主功能）："
     printf '   ? %s\n' "${extra[@]}"
 fi
+
+# ---- 互斥检查：这些包同时被选中会在 package/install 阶段抢同一个文件 ----
+conflicts=0
+check_one() {  # $1=组名  $2..=互斥符号
+    local name="$1"; shift
+    local hit=()
+    for sym in "$@"; do
+        grep -qx "$sym=y" "$CONFIG" && hit+=("$sym")
+    done
+    if [ ${#hit[@]} -gt 1 ]; then
+        echo "::error::互斥包同时被选中（$name）: ${hit[*]}"
+        conflicts=1
+    fi
+}
+check_one "libustream" CONFIG_PACKAGE_libustream-openssl CONFIG_PACKAGE_libustream-mbedtls CONFIG_PACKAGE_libustream-wolfssl
+check_one "px5g"       CONFIG_PACKAGE_px5g-openssl CONFIG_PACKAGE_px5g-mbedtls CONFIG_PACKAGE_px5g-wolfssl
+check_one "wpad"       CONFIG_PACKAGE_wpad-openssl CONFIG_PACKAGE_wpad-basic-mbedtls CONFIG_PACKAGE_wpad-basic-wolfssl CONFIG_PACKAGE_wpad-mbedtls CONFIG_PACKAGE_wpad-wolfssl
+if [ "$conflicts" -ne 0 ]; then
+    exit 1
+fi
+echo "==> 互斥包检查通过"
 
 echo "==> 已启用软件包数量: $(grep -c '^CONFIG_PACKAGE_.*=y' "$CONFIG")"
