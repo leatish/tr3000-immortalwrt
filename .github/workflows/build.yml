@@ -146,7 +146,9 @@ jobs:
           mkdir -p "$OUT"
           ls -lh bin/targets/mediatek/filogic/ || true
           shopt -s nullglob
-          mapfile -t imgs < bin/targets/mediatek/filogic/*cudy_tr3000-v1-squashfs-sysupgrade.bin
+          # 注意：不能写 mapfile < glob —— 重定向到文件会把二进制内容读进数组。
+          # 直接让 glob 展开成数组元素，拿到的是文件名。
+          imgs=( bin/targets/mediatek/filogic/*cudy_tr3000-v1-squashfs-sysupgrade.bin )
           if [ ${#imgs[@]} -eq 0 ]; then
             echo "::error::没有找到 cudy_tr3000-v1 的 squashfs-sysupgrade.bin，编译产物不完整"
             if [ -f build.log ]; then
