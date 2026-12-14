@@ -4,12 +4,17 @@
 # 只在 uci-defaults 里跑一次，之后由用户自己的配置接管。
 #
 
-# Argon 设为默认主题（luci-theme-argon 提供 /luci-static/argon）
-# 双重保险：即使 /etc/config/luci 被包里的 conffile 覆盖，这里也会纠正回来
-[ -f /etc/config/luci ] || touch /etc/config/luci
-uci -q set luci.main=core
+# ----- 默认主题 Argon -----
+# LuCI 的主题下拉框读的是 /etc/config/luci 里的 themes 段：
+#     config internal themes
+#         option Argon '/luci-static/argon'
+# 各主题包自带的 /etc/uci-defaults/30_luci-theme-* 负责注册自己。
+# 注意：不要再整体覆盖 /etc/config/luci（会丢掉 themes 段，主题下拉就空了）。
+uci -q set luci.themes=internal
+uci -q set luci.themes.Argon='/luci-static/argon'
+uci -q set luci.themes.Bootstrap='/luci-static/bootstrap'
 uci -q set luci.main.mediaurlbase='/luci-static/argon'
-uci -q set luci.main.resourcebase='/luci-static/resources'
+uci -q set luci.main.lang='auto'
 uci -q commit luci
 
 uci -q set system.@system[0].hostname='TR3000'

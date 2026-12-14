@@ -18,11 +18,20 @@ else
     echo "    (没有 files/ 目录，跳过)"
 fi
 
-# 复核：两个关键文件必须到位，否则 Argon 默认主题不会生效
-for f in files/etc/config/luci files/etc/uci-defaults/99-tr3000-112m; do
-    [ -f "$f" ] || { echo "::error::缺少 $f"; exit 1; }
-done
-grep -q "mediaurlbase '/luci-static/argon'" files/etc/config/luci \
-    || { echo "::error::files/etc/config/luci 里没有 argon mediaurlbase"; exit 1; }
+# 复核 1：默认主题靠 99-tr3000-112m 写 luci.themes / mediaurlbase，必须有这个文件
+UCI_DEFAULT=files/etc/uci-defaults/99-tr3000-112m
+[ -f "$UCI_DEFAULT" ] || { echo "::error::缺少 $UCI_DEFAULT"; exit 1; }
+grep -q "luci.themes.Argon" "$UCI_DEFAULT" \
+    || { echo "::error::$UCI_DEFAULT 没有注册 luci.themes.Argon（主题下拉会空）"; exit 1; }
+grep -q "luci.main.mediaurlbase='/luci-static/argon'" "$UCI_DEFAULT" \
+    || { echo "::error::$UCI_DEFAULT 没有设置 mediaurlbase=argon"; exit 1; }
+
+# 复核 2：禁止整体覆盖 /etc/config/luci 而丢掉 themes 段
+#   themes 段由 luci-base 的默认配置提供、主题包的 30_luci-theme-* 脚本往里注册；
+#   覆盖后主题下拉会变成空列表（历史教训）。
+if [ -f files/etc/config/luci ]; then
+    grep -q "config internal themes" files/etc/config/luci \
+        || { echo "::error::files/etc/config/luci 覆盖了默认配置但缺 config internal themes 段"; exit 1; }
+fi
 
 echo "==> [diy-part2] 完成"

@@ -28,3 +28,9 @@ ci[0-9]*_*
 buildlog*.zip
 ci*_logs.zip
 .*.py
+
+dl_fw/
+refluci/
+refsrc/
+test-*
+

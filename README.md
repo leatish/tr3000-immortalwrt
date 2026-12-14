@@ -13,7 +13,7 @@
 | kmod | USB3、UAS、ext4/vfat/exfat/ntfs3/f2fs、cp936 中文名、USB 网卡（rtl8152/aqc111/cdc-ether/rndis/ipheth）、USB 串口（ch341/cp210x/ftdi/pl2303/option）、tun、cake+ifb |
 | 应用 | LuCI 中文 + Argon 主题、SQM、DDNS、UPnP、ttyd、文件传输、block-mount 自动挂载、htop/nano/bash/iperf3 |
 | 默认 | LAN `192.168.10.1`，主机名 `TR3000`，root 密码为空 |
-| 默认主题 | **Argon**（`luci.main.mediaurlbase='/luci-static/argon'`，`/etc/config/luci` 直接覆盖 + uci-defaults 二次纠正） |
+| 默认主题 | **Argon**（由 `99-tr3000-112m` 写入 `luci.themes.Argon` 与 `luci.main.mediaurlbase`；不覆盖 `/etc/config/luci`，避免丢 themes 段导致主题下拉为空） |
 
 ## 仓库结构
 
@@ -23,8 +23,7 @@ configs/tr3000_112m.config      编译用 .config（种子配置，defconfig 自
 scripts/diy-part1.sh            feeds + 112M 分区补丁（DTS / filogic.mk）
 scripts/diy-part2.sh            把 files/ 覆盖进源码
 scripts/verify-config.sh        defconfig 后校验核心选项，缺了直接失败
-files/etc/uci-defaults/…        首启动默认值（LAN IP / 主机名 / 主题）
-files/etc/config/luci           默认主题 Argon 的 mediaurlbase
+files/etc/uci-defaults/…        首启动默认值（LAN IP / 主机名 / 主题注册）
 ```
 
 ## 用法
