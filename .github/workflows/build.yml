@@ -3,6 +3,13 @@ name: Build TR3000 112M
 on:
   workflow_dispatch:
     inputs:
+      variant:
+        description: "固件版本"
+        type: choice
+        options:
+          - standard
+          - passwall
+        default: standard
       upload_release:
         description: "编译完成后发布到 Release"
         type: boolean
@@ -17,7 +24,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.variant || 'standard' }}
   cancel-in-progress: true
 
 env:
@@ -26,6 +33,8 @@ env:
   # 固定到验证过的提交，保证补丁必然能打上；想跟最新就把这行置空
   REPO_COMMIT: 24a662bd8309844ccf51aba419de4978f4de3876
   CONFIG_FILE: configs/tr3000_112m.config
+  # 版本：standard（默认）或 passwall（额外附加 configs/passwall.config，仅 Xray 内核）
+  VARIANT: ${{ inputs.variant || 'standard' }}
   DIY_P1: scripts/diy-part1.sh
   DIY_P2: scripts/diy-part2.sh
   DEVICE: cudy_tr3000-v1
@@ -38,7 +47,7 @@ env:
 
 jobs:
   build:
-    name: 编译 immortalwrt-24.10 / TR3000 / 112M
+    name: 编译 immortalwrt-24.10 / TR3000 / 112M / ${{ inputs.variant || 'standard' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 350
 
@@ -96,10 +105,14 @@ jobs:
         run: |
           cd openwrt
           cp "$GITHUB_WORKSPACE/$CONFIG_FILE" .config
+          if [ "$VARIANT" = "passwall" ]; then
+            echo "==> 追加 passwall 配置片段"
+            cat "$GITHUB_WORKSPACE/configs/passwall.config" >> .config
+          fi
           make defconfig >/dev/null
-          bash "$GITHUB_WORKSPACE/scripts/verify-config.sh" .config
+          bash "$GITHUB_WORKSPACE/scripts/verify-config.sh" .config "$VARIANT"
           echo "----- 关键项 -----"
-          grep -E 'CONFIG_TARGET_mediatek_filogic_DEVICE_|^CONFIG_PACKAGE_(luci|wpad|kmod-mt7915e|wireguard-tools|kmod-btusb)=' .config || true
+          grep -E 'CONFIG_TARGET_mediatek_filogic_DEVICE_|^CONFIG_PACKAGE_(luci|wpad|kmod-mt7915e|wireguard-tools|kmod-tun|luci-app-passwall|luci-app-passwall_INCLUDE_Xray|xray-core|sing-box|v2ray-core)=' .config || true
           cp .config "$GITHUB_WORKSPACE/out-config"
 
       - name: 恢复 dl / ccache 缓存
@@ -109,8 +122,9 @@ jobs:
           path: |
             openwrt/dl
             .ccache
-          key: tr3000-${{ env.REPO_COMMIT }}-${{ hashFiles('configs/**', 'scripts/**', 'files/**') }}
+          key: tr3000-${{ env.VARIANT }}-${{ env.REPO_COMMIT }}-${{ hashFiles('configs/**', 'scripts/**', 'files/**') }}
           restore-keys: |
+            tr3000-${{ env.VARIANT }}-${{ env.REPO_COMMIT }}-
             tr3000-${{ env.REPO_COMMIT }}-
             tr3000-
 
@@ -157,12 +171,17 @@ jobs:
             fi
             exit 1
           fi
-          cp "${imgs[0]}" "$OUT/immortalwrt-24.10-tr3000-112m-squashfs-sysupgrade.bin"
+          SUFFIX=""
+          [ "$VARIANT" = "passwall" ] && SUFFIX="-passwall"
+          cp "${imgs[0]}" "$OUT/immortalwrt-24.10-tr3000-112m${SUFFIX}-squashfs-sysupgrade.bin"
           cp bin/targets/mediatek/filogic/config.buildinfo "$OUT/config.buildinfo" 2>/dev/null || true
           cp bin/targets/mediatek/filogic/*.manifest "$OUT/manifest.txt" 2>/dev/null || true
-          if [ -d "bin/packages/$ARCH_PKG/kmods" ]; then
-            tar -czf "$OUT/kmods-$ARCH_PKG.tar.gz" -C bin/packages "$ARCH_PKG/kmods"
-            tar -czf "$OUT/packages-$ARCH_PKG.tar.gz" -C bin/packages "$ARCH_PKG/packages" 2>/dev/null || true
+          # 24.10 的 kmod ipk 在 bin/targets/mediatek/filogic/kmods，不在 bin/packages/<arch>/kmods
+          if [ -d "bin/targets/mediatek/filogic/kmods" ]; then
+            tar -czf "$OUT/kmods-$ARCH_PKG.tar.gz" -C bin/targets/mediatek/filogic kmods
+          fi
+          if [ -d "bin/packages/$ARCH_PKG" ]; then
+            tar -czf "$OUT/packages-$ARCH_PKG.tar.gz" -C bin/packages "$ARCH_PKG" 2>/dev/null || true
           fi
           ( cd "$OUT" && sha256sum * > sha256sums.txt ) || true
           ls -lh "$OUT"
@@ -170,7 +189,7 @@ jobs:
       - name: 上传固件产物
         uses: actions/upload-artifact@v4
         with:
-          name: tr3000-112m-${{ github.run_number }}
+          name: tr3000-112m-${{ env.VARIANT }}-${{ github.run_number }}
           path: out/*
           if-no-files-found: error
           compression-level: 0
@@ -179,7 +198,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log-${{ github.run_number }}
+          name: build-log-${{ env.VARIANT }}-${{ github.run_number }}
           path: |
             openwrt/build.log
             out-config
@@ -193,20 +212,21 @@ jobs:
           path: |
             openwrt/dl
             .ccache
-          key: tr3000-${{ env.REPO_COMMIT }}-${{ hashFiles('configs/**', 'scripts/**', 'files/**') }}
+          key: tr3000-${{ env.VARIANT }}-${{ env.REPO_COMMIT }}-${{ hashFiles('configs/**', 'scripts/**', 'files/**') }}
 
       - name: 发布 Release
         if: success() && (github.event_name == 'push' || inputs.upload_release)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: tr3000-112m-build-${{ github.run_number }}
-          name: ImmortalWrt 24.10 TR3000 112M (build ${{ github.run_number }})
+          tag_name: tr3000-112m-${{ env.VARIANT }}-build-${{ github.run_number }}
+          name: ImmortalWrt 24.10 TR3000 112M ${{ env.VARIANT }} (build ${{ github.run_number }})
           body: |
             ImmortalWrt `openwrt-24.10` @ `${{ env.REPO_COMMIT }}`
             设备：Cudy TR3000 v1，112M 大分区（ubi `0x5c0000` + `0x7000000`）
             WiFi：mt76 开源驱动（mt7915e + mt7981 固件）
             已含：WireGuard、TUN、蓝牙 + BT-PAN、USB/存储/网卡/串口驱动、SQM、DDNS、UPnP
             默认主题：Argon
+            版本：${{ inputs.variant == 'passwall' && 'PassWall（仅 Xray 内核 + geoip/geosite 数据）' || 'standard（不含 PassWall）' }}
             LAN：`192.168.10.1`，主机名 `TR3000`，root 无密码
 
             刷机：先刷 `squashfs-sysupgrade.bin`，**不要**勾选「保留配置」。

@@ -7,6 +7,7 @@
 set -uo pipefail
 
 CONFIG="${1:-.config}"
+VARIANT="${2:-standard}"
 [ -f "$CONFIG" ] || { echo "找不到 $CONFIG"; exit 1; }
 
 missing=()
@@ -37,6 +38,26 @@ if [ ${#missing[@]} -gt 0 ]; then
     exit 1
 fi
 echo "==> 核心配置全部就位"
+
+# ---- 版本相关检查 ----
+if [ "$VARIANT" = "passwall" ]; then
+    for sym in CONFIG_PACKAGE_luci-app-passwall CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray CONFIG_PACKAGE_xray-core; do
+        grep -qx "$sym=y" "$CONFIG" || { echo "::error::passwall 版本缺少 $sym"; exit 1; }
+    done
+    # 只允许 Xray 内核：其它内核/插件不能出现（若是被别的包依赖带进来，说明配置有冲突）
+    for sym in CONFIG_PACKAGE_v2ray-core CONFIG_PACKAGE_sing-box CONFIG_PACKAGE_xray-plugin \
+               CONFIG_PACKAGE_v2ray-plugin CONFIG_PACKAGE_hysteria CONFIG_PACKAGE_naiveproxy \
+               CONFIG_PACKAGE_tuic-client CONFIG_PACKAGE_shadowsocks-rust-sslocal \
+               CONFIG_PACKAGE_shadowsocks-rust-ssserver CONFIG_PACKAGE_simple-obfs-client \
+               CONFIG_PACKAGE_shadow-tls CONFIG_PACKAGE_geoview CONFIG_PACKAGE_brook \
+               CONFIG_PACKAGE_haproxy; do
+        if grep -qx "$sym=y" "$CONFIG"; then
+            echo "::error::passwall 版本只允许 Xray 内核，却出现了 $sym"
+            exit 1
+        fi
+    done
+    echo "==> PassWall 版本检查通过（仅 Xray 内核）"
+fi
 
 # 分区补丁复核
 grep -q 'IMAGE_SIZE := 112M' target/linux/mediatek/image/filogic.mk \
