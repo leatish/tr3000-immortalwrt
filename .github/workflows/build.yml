@@ -81,11 +81,16 @@ jobs:
           git log --oneline -1
 
       - name: feeds + 112M 分区补丁
-        env:
-          DIY_P1: ${{ env.DIY_P1 }}
         run: |
           cd openwrt
           bash "$GITHUB_WORKSPACE/$DIY_P1"
+
+      - name: 覆盖自定义文件（Argon 默认主题 / uci-defaults）
+        run: |
+          cd openwrt
+          bash "$GITHUB_WORKSPACE/$DIY_P2"
+          echo "----- openwrt/files -----"
+          find files -type f 2>/dev/null | sort || true
 
       - name: 生成 .config 并校验
         run: |
@@ -97,13 +102,14 @@ jobs:
           grep -E 'CONFIG_TARGET_mediatek_filogic_DEVICE_|^CONFIG_PACKAGE_(luci|wpad|kmod-mt7915e|wireguard-tools|kmod-btusb)=' .config || true
           cp .config "$GITHUB_WORKSPACE/out-config"
 
-      - name: 缓存 dl / ccache
-        uses: actions/cache@v4
+      - name: 恢复 dl / ccache 缓存
+        id: cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             openwrt/dl
             .ccache
-          key: tr3000-${{ env.REPO_COMMIT }}-${{ hashFiles('configs/**', 'scripts/**') }}
+          key: tr3000-${{ env.REPO_COMMIT }}-${{ hashFiles('configs/**', 'scripts/**', 'files/**') }}
           restore-keys: |
             tr3000-${{ env.REPO_COMMIT }}-
             tr3000-
@@ -115,27 +121,38 @@ jobs:
 
       - name: 编译
         run: |
+          set -euo pipefail
           cd openwrt
           export PATH="/usr/lib/ccache:$PATH"
-          make -j"$(nproc)" 2>&1 | tee build.log
+          make -j"$(nproc)" V=s 2>&1 | tee build.log
           echo "编译结束"
           df -h /
 
       - name: 检查产物并改名
         run: |
+          set -euo pipefail
           cd openwrt
-          mkdir -p "$GITHUB_WORKSPACE/out"
           OUT="$GITHUB_WORKSPACE/out"
-          ls -lh bin/targets/mediatek/filogic/
-          SRC=$(ls bin/targets/mediatek/filogic/*cudy_tr3000-v1-squashfs-sysupgrade.bin | head -1)
-          cp "$SRC" "$OUT/immortalwrt-24.10-tr3000-112m-squashfs-sysupgrade.bin"
+          mkdir -p "$OUT"
+          ls -lh bin/targets/mediatek/filogic/ || true
+          shopt -s nullglob
+          mapfile -t imgs < bin/targets/mediatek/filogic/*cudy_tr3000-v1-squashfs-sysupgrade.bin
+          if [ ${#imgs[@]} -eq 0 ]; then
+            echo "::error::没有找到 cudy_tr3000-v1 的 squashfs-sysupgrade.bin，编译产物不完整"
+            if [ -f build.log ]; then
+              echo "----- build.log 中 Error 行 -----"
+              grep -nE '(^| )make(\[[0-9]+\])?: \*\*\*|Error [0-9]+|error:' build.log | tail -40 || true
+            fi
+            exit 1
+          fi
+          cp "${imgs[0]}" "$OUT/immortalwrt-24.10-tr3000-112m-squashfs-sysupgrade.bin"
           cp bin/targets/mediatek/filogic/config.buildinfo "$OUT/config.buildinfo" 2>/dev/null || true
           cp bin/targets/mediatek/filogic/*.manifest "$OUT/manifest.txt" 2>/dev/null || true
           if [ -d "bin/packages/$ARCH_PKG/kmods" ]; then
             tar -czf "$OUT/kmods-$ARCH_PKG.tar.gz" -C bin/packages "$ARCH_PKG/kmods"
             tar -czf "$OUT/packages-$ARCH_PKG.tar.gz" -C bin/packages "$ARCH_PKG/packages" 2>/dev/null || true
           fi
-          cd "$OUT" && sha256sum * > sha256sums.txt || true
+          ( cd "$OUT" && sha256sum * > sha256sums.txt ) || true
           ls -lh "$OUT"
 
       - name: 上传固件产物
@@ -156,6 +173,15 @@ jobs:
             out-config
           if-no-files-found: ignore
 
+      - name: 保存 dl / ccache 缓存
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            openwrt/dl
+            .ccache
+          key: tr3000-${{ env.REPO_COMMIT }}-${{ hashFiles('configs/**', 'scripts/**', 'files/**') }}
+
       - name: 发布 Release
         if: success() && (github.event_name == 'push' || inputs.upload_release)
         uses: softprops/action-gh-release@v2
@@ -166,7 +192,8 @@ jobs:
             ImmortalWrt `openwrt-24.10` @ `${{ env.REPO_COMMIT }}`
             设备：Cudy TR3000 v1，112M 大分区（ubi `0x5c0000` + `0x7000000`）
             WiFi：mt76 开源驱动（mt7915e + mt7981 固件）
-            已含：WireGuard、蓝牙 + BT-PAN、USB/存储/网卡/串口驱动、SQM、DDNS、UPnP
+            已含：WireGuard、TUN、蓝牙 + BT-PAN、USB/存储/网卡/串口驱动、SQM、DDNS、UPnP
+            默认主题：Argon
             LAN：`192.168.10.1`，主机名 `TR3000`，root 无密码
 
             刷机：先刷 `squashfs-sysupgrade.bin`，**不要**勾选「保留配置」。

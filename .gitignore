@@ -6,3 +6,19 @@ openwrt/
 build.log
 *.log
 openwrt-acl-recovery/
+
+# ---- CI 调试产物（不要提交）----
+ci_*
+!ci_*.md
+*.upstream
+buildlog.zip
+actions_logs.zip
+actions_fail.log
+ci_build.log
+ci_job_logs.zip
+.actions_status.log
+.check_run.py
+.get_*.py
+.fetch*.py
+.monitor_actions.py
+out-config
