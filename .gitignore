@@ -1,0 +1,8 @@
+out/
+out-config
+refsrc/
+openwrt/
+.ccache/
+build.log
+*.log
+openwrt-acl-recovery/
