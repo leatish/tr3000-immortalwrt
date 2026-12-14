@@ -22,3 +22,4 @@ ci_job_logs.zip
 .fetch*.py
 .monitor_actions.py
 out-config
+ci2_*
