@@ -52,7 +52,6 @@ while IFS= read -r sym; do
     grep -qx "$sym=y" "$CONFIG" || extra+=("$sym")
 done <<'EOF'
 CONFIG_PACKAGE_luci-app-argon-config
-CONFIG_PACKAGE_luci-app-wireguard
 CONFIG_PACKAGE_luci-app-sqm
 CONFIG_PACKAGE_sqm-scripts
 CONFIG_PACKAGE_luci-app-ddns
@@ -60,8 +59,6 @@ CONFIG_PACKAGE_ddns-scripts
 CONFIG_PACKAGE_luci-app-upnp
 CONFIG_PACKAGE_miniupnpd-nftables
 CONFIG_PACKAGE_luci-app-ttyd
-CONFIG_PACKAGE_luci-app-filetransfer
-CONFIG_PACKAGE_kmod-bluetooth
 CONFIG_PACKAGE_bluez-daemon
 CONFIG_PACKAGE_bluez-utils
 CONFIG_PACKAGE_kmod-fs-exfat

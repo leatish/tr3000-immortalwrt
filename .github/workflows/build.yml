@@ -184,7 +184,8 @@ jobs:
           if-no-files-found: ignore
 
       - name: 保存 dl / ccache 缓存
-        if: always()
+        # 只有编译步骤真正执行过才保存，避免取消/前置失败时存入一个没有 ccache 的空壳缓存
+        if: always() && (steps.compile.outcome == 'success' || steps.compile.outcome == 'failure')
         uses: actions/cache/save@v4
         with:
           path: |
