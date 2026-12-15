@@ -3,45 +3,62 @@ name: Debug gn host build
 on:
   workflow_dispatch:
 
+env:
+  REPO_URL: https://github.com/immortalwrt/immortalwrt
+  REPO_BRANCH: openwrt-24.10
+  REPO_COMMIT: 24a662bd8309844ccf51aba419de4978f4de3876
+
 jobs:
   gn:
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 90
 
     steps:
-      - name: 安装依赖
+      - name: 安装编译依赖
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential ninja-build python3 git
+          sudo -E apt-get -qq update
+          sudo -E apt-get -qq install -y \
+            build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
+            gettext git libncurses5-dev libncursesw5-dev libssl-dev libelf-dev \
+            python3 python3-pip python3-setuptools python3-wheel \
+            rsync swig unzip zip zlib1g-dev file wget curl ccache
+          sudo -E apt-get -qq clean
 
-      - name: 克隆 gn 源码（版本取自 packages feed）
+      - name: 克隆 ImmortalWrt 源码
         run: |
-          git clone https://gn.googlesource.com/gn.git
-          cd gn
-          git checkout 8d1b023dec36ab50138d427e807175fd99b5bb57
-          git log --oneline -1
+          git init openwrt
+          cd openwrt
+          git remote add origin "$REPO_URL"
+          git fetch --depth 1 origin "$REPO_COMMIT" || git fetch --depth 1 origin "$REPO_BRANCH"
+          git checkout -q FETCH_HEAD
 
-      - name: gen.py
+      - name: feeds 并只选 gn
         run: |
-          cd gn
-          python3 build/gen.py --no-last-commit-position --allow-warnings 2>&1 | tee ../gen.log
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          make defconfig
 
-      - name: ninja gn
+      - name: 构建 host 工具
         run: |
-          cd gn
-          ninja -C out gn 2>&1 | tee ../ninja.log
+          cd openwrt
+          make tools/install -j"$(nproc)" 2>&1 | tail -n 30
+
+      - name: 按 OpenWrt 方式编译 gn（V=s 看完整报错）
+        run: |
+          cd openwrt
+          set -o pipefail
+          make package/feeds/packages/gn/host/compile -j1 V=s 2>&1 | tee gn-openwrt.log || true
 
       - name: 打印日志
         if: always()
         run: |
-          echo "=== gen.log ==="; tail -60 gen.log || true
-          echo "=== ninja.log ==="; tail -100 ninja.log || true
+          echo "=== gn-openwrt.log tail ==="
+          tail -n 120 gn-openwrt.log || true
 
       - name: 上传日志
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gn-logs
-          path: |
-            gen.log
-            ninja.log
+          name: gn-openwrt-logs
+          path: openwrt/gn-openwrt.log

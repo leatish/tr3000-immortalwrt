@@ -145,7 +145,7 @@ jobs:
           df -h /
 
       - name: 编译失败诊断（仅编译步骤失败时）
-        if: steps.compile.outcome == 'failure'
+        if: failure() && steps.compile.outcome == 'failure'
         run: |
           cd openwrt
           echo "===== build.log 里的错误行 ====="
