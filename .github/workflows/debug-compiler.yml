@@ -1,0 +1,26 @@
+name: Debug compiler
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: 探测 clang/gcc 对 -std=c++23 的支持
+        run: |
+          echo 'int main(){return 0;}' > /tmp/t.cc
+          for c in clang++ clang++-13 clang++-14 clang++-15 g++ g++-11 g++-12; do
+            if command -v "$c" >/dev/null 2>&1; then
+              echo "===== $c -> $(command -v $c) ====="
+              "$c" --version | head -1
+              if "$c" -std=c++23 /tmp/t.cc -o /tmp/t 2>/tmp/err; then
+                echo "  -std=c++23 OK"
+              else
+                echo "  -std=c++23 FAIL: $(head -1 /tmp/err)"
+              fi
+            else
+              echo "===== $c not found ====="
+            fi
+          done
