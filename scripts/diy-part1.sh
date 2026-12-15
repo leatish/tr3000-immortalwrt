@@ -21,6 +21,33 @@ echo "==> [diy-part1] 更新 feeds"
 
 echo "==> [diy-part1] 修改 DTS 与镜像定义（${UBI_OFFSET}/${UBI_SIZE}, ${IMAGE_SIZE}）"
 
+# ---------------------------------------------------------------------------
+# gn 是 NaiveProxy 的构建依赖（host 包）。
+# gn 的 build/gen.py 在 Linux 上默认用 clang++，而 GitHub ubuntu-22.04 镜像里
+# 的 clang 13/14/15 都不认 -std=c++23；g++ 11 认。这里强制 gn 用 g++。
+# ---------------------------------------------------------------------------
+echo "==> [diy-part1] 打补丁：gn 用 g++ 而不是 clang++"
+python3 - feeds/packages/devel/gn/Makefile <<'GNPATCH'
+import pathlib
+import sys
+
+p = pathlib.Path(sys.argv[1])
+if not p.exists():
+    print("    (没有 gn Makefile，跳过)")
+    raise SystemExit(0)
+
+s = p.read_text(encoding="utf-8")
+old = "$(PYTHON) $(HOST_BUILD_DIR)/build/gen.py"
+new = "CXX=g++ $(PYTHON) $(HOST_BUILD_DIR)/build/gen.py"
+if "CXX=g++ $(PYTHON)" in s:
+    print("    已经打过补丁")
+elif old in s:
+    p.write_text(s.replace(old, new), encoding="utf-8")
+    print("    已改：CXX=g++ $(PYTHON) ...")
+else:
+    raise SystemExit("gn Makefile 里找不到 gen.py 调用，上游可能变了")
+GNPATCH
+
 python3 - "$UBI_OFFSET" "$UBI_SIZE" "$IMAGE_SIZE" <<'PYEOF'
 import pathlib
 import re
