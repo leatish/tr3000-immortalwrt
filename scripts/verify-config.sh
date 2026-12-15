@@ -40,11 +40,15 @@ fi
 echo "==> 核心配置全部就位"
 
 # ---- 版本相关检查 ----
-if [ "$VARIANT" = "passwall" ]; then
+# passwall 与 passwall-full 都需要：应用 + Xray 开关 + xray-core
+if [ "$VARIANT" = "passwall" ] || [ "$VARIANT" = "passwall-full" ]; then
     for sym in CONFIG_PACKAGE_luci-app-passwall CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray CONFIG_PACKAGE_xray-core; do
-        grep -qx "$sym=y" "$CONFIG" || { echo "::error::passwall 版本缺少 $sym"; exit 1; }
+        grep -qx "$sym=y" "$CONFIG" || { echo "::error::$VARIANT 版本缺少 $sym"; exit 1; }
     done
-    # 只允许 Xray 内核：其它内核/插件不能出现（若是被别的包依赖带进来，说明配置有冲突）
+fi
+
+# passwall（仅 Xray）：其它内核/插件不能出现
+if [ "$VARIANT" = "passwall" ]; then
     for sym in CONFIG_PACKAGE_v2ray-core CONFIG_PACKAGE_sing-box CONFIG_PACKAGE_xray-plugin \
                CONFIG_PACKAGE_v2ray-plugin CONFIG_PACKAGE_hysteria CONFIG_PACKAGE_naiveproxy \
                CONFIG_PACKAGE_tuic-client CONFIG_PACKAGE_shadowsocks-rust-sslocal \
@@ -57,6 +61,29 @@ if [ "$VARIANT" = "passwall" ]; then
         fi
     done
     echo "==> PassWall 版本检查通过（仅 Xray 内核）"
+fi
+
+# passwall-full（完整版）：所有可选内核/插件必须真的被 defconfig 选上
+if [ "$VARIANT" = "passwall-full" ]; then
+    for sym in CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray_Plugin \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_SingBox \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_V2ray_Geodata \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_V2ray_Geoview \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_V2ray_Plugin \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Server \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Simple_Obfs \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Shadow_TLS \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Hysteria \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_NaiveProxy \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_tuic_client \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Brook \
+               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Haproxy \
+               CONFIG_PACKAGE_sing-box CONFIG_PACKAGE_haproxy; do
+        grep -qx "$sym=y" "$CONFIG" || { echo "::error::passwall-full 版本缺少 $sym"; exit 1; }
+    done
+    echo "==> PassWall 完整版检查通过（全部可选内核/插件已开启）"
 fi
 
 # 分区补丁复核

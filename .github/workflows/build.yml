@@ -9,6 +9,7 @@ on:
         options:
           - standard
           - passwall
+          - passwall-full
         default: standard
       upload_release:
         description: "编译完成后发布到 Release"
@@ -105,9 +106,9 @@ jobs:
         run: |
           cd openwrt
           cp "$GITHUB_WORKSPACE/$CONFIG_FILE" .config
-          if [ "$VARIANT" = "passwall" ]; then
-            echo "==> 追加 passwall 配置片段"
-            cat "$GITHUB_WORKSPACE/configs/passwall.config" >> .config
+          if [ "$VARIANT" != "standard" ]; then
+            echo "==> 追加 $VARIANT 配置片段"
+            cat "$GITHUB_WORKSPACE/configs/$VARIANT.config" >> .config
           fi
           make defconfig >/dev/null
           bash "$GITHUB_WORKSPACE/scripts/verify-config.sh" .config "$VARIANT"
@@ -172,7 +173,7 @@ jobs:
             exit 1
           fi
           SUFFIX=""
-          [ "$VARIANT" = "passwall" ] && SUFFIX="-passwall"
+          [ "$VARIANT" != "standard" ] && SUFFIX="-$VARIANT"
           cp "${imgs[0]}" "$OUT/immortalwrt-24.10-tr3000-112m${SUFFIX}-squashfs-sysupgrade.bin"
           cp bin/targets/mediatek/filogic/config.buildinfo "$OUT/config.buildinfo" 2>/dev/null || true
           cp bin/targets/mediatek/filogic/*.manifest "$OUT/manifest.txt" 2>/dev/null || true
@@ -226,7 +227,7 @@ jobs:
             WiFi：mt76 开源驱动（mt7915e + mt7981 固件）
             已含：WireGuard、TUN、蓝牙 + BT-PAN、USB/存储/网卡/串口驱动、SQM、DDNS、UPnP
             默认主题：Argon
-            版本：${{ inputs.variant == 'passwall' && 'PassWall（仅 Xray 内核 + geoip/geosite 数据）' || 'standard（不含 PassWall）' }}
+            版本：${{ inputs.variant || 'standard' }}
             LAN：`192.168.10.1`，主机名 `TR3000`，root 无密码
 
             刷机：先刷 `squashfs-sysupgrade.bin`，**不要**勾选「保留配置」。

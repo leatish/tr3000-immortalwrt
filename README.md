@@ -14,7 +14,7 @@
 | 应用 | LuCI 中文 + Argon 主题、SQM、DDNS、UPnP、ttyd、文件传输、block-mount 自动挂载、htop/nano/bash/iperf3 |
 | 默认 | LAN `192.168.10.1`，主机名 `TR3000`，root 密码为空 |
 | 默认主题 | **Argon**（由 `99-tr3000-112m` 写入 `luci.themes.Argon` 与 `luci.main.mediaurlbase`；不覆盖 `/etc/config/luci`，避免丢 themes 段导致主题下拉为空） |
-| 版本 | `standard`（默认，不含 PassWall）/ `passwall`（追加 `configs/passwall.config`，仅 `luci-app-passwall` + `xray-core` + geoip/geosite 数据，其它内核全部关闭） |
+| 版本 | `standard`（默认，不含 PassWall）/ `passwall`（仅 `luci-app-passwall` + `xray-core` + geoip/geosite 数据）/ `passwall-full`（PassWall 全部可选内核与插件） |
 
 ## 仓库结构
 
@@ -22,6 +22,7 @@
 .github/workflows/build.yml     GitHub Actions 流水线（workflow_dispatch 可选 variant）
 configs/tr3000_112m.config      编译用 .config（种子配置，defconfig 自动补全依赖）
 configs/passwall.config         PassWall 版本附加片段（仅 Xray 内核）
+configs/passwall-full.config    PassWall 完整版附加片段（全部内核/插件）
 scripts/diy-part1.sh            feeds + 112M 分区补丁（DTS / filogic.mk）
 scripts/diy-part2.sh            把 files/ 覆盖进源码
 scripts/verify-config.sh        defconfig 后校验核心选项与版本选项
@@ -41,16 +42,17 @@ git remote add origin https://github.com/<你的用户名>/<仓库名>.git
 git push -u origin main
 ```
 
-推送后 Actions 自动开跑（默认 `standard` 版本）；也可以在仓库 **Actions → Build TR3000 112M → Run workflow** 手动触发，**variant** 选 `passwall` 即编译 PassWall 版本（仅 Xray 内核，产物名带 `-passwall`）。
+推送后 Actions 自动开跑（默认 `standard` 版本）；也可以在仓库 **Actions → Build TR3000 112M → Run workflow** 手动触发，**variant** 选 `passwall`（仅 Xray 内核，产物名带 `-passwall`）或 `passwall-full`（完整版，产物名带 `-passwall-full`）。
 编译约 2～3.5 小时（首次），之后有 `dl` 和 `ccache` 缓存会快很多。
 
-### 1.5 PassWall 版本说明
+### 1.5 PassWall 版本说明（`passwall` / `passwall-full`）
 
 `passwall` 版本在基础配置上追加 `configs/passwall.config`：
 
 - 启用：`luci-app-passwall`、`luci-app-passwall_INCLUDE_Xray`、`xray-core`、`v2ray-geoip` / `v2ray-geosite`（只是数据，不是内核）
 - 关闭：`sing-box`、`v2ray-core`、`xray-plugin`、`v2ray-plugin`、`hysteria`、`naiveproxy`、`tuic-client`、`shadowsocks-rust`、`simple-obfs`、`shadow-tls`、`geoview`、`brook`、`haproxy` 等全部 PassWall 可选内核/插件
 - 自动依赖：`chinadns-ng`、`dns2socks`、`microsocks`、`tcping`、`ipt2socks`、`kmod-nft-socket/tproxy/nat` 等由 passwall 依赖带入
+- `passwall-full` 追加 `configs/passwall-full.config`，开启全部 INCLUDE 选项（Xray/SingBox/Shadowsocks-Rust/Shadow-TLS/Simple-Obfs/Hysteria/NaiveProxy/tuic/Brook/Haproxy/geoview/v2ray-plugin/xray-plugin），校验会确认这些包真的被选上
 - 校验：`verify-config.sh` 在 `passwall` 模式下会检查 `xray-core` 必须存在、其它内核不能出现
 
 ### 2. 取产物
