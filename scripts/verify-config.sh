@@ -78,7 +78,6 @@ if [ "$VARIANT" = "passwall-full" ]; then
                CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Hysteria \
                CONFIG_PACKAGE_luci-app-passwall_INCLUDE_NaiveProxy \
                CONFIG_PACKAGE_luci-app-passwall_INCLUDE_tuic_client \
-               CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Brook \
                CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Haproxy \
                CONFIG_PACKAGE_sing-box CONFIG_PACKAGE_haproxy; do
         grep -qx "$sym=y" "$CONFIG" || { echo "::error::passwall-full 版本缺少 $sym"; exit 1; }

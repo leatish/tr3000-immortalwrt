@@ -52,7 +52,7 @@ git push -u origin main
 - 启用：`luci-app-passwall`、`luci-app-passwall_INCLUDE_Xray`、`xray-core`、`v2ray-geoip` / `v2ray-geosite`（只是数据，不是内核）
 - 关闭：`sing-box`、`v2ray-core`、`xray-plugin`、`v2ray-plugin`、`hysteria`、`naiveproxy`、`tuic-client`、`shadowsocks-rust`、`simple-obfs`、`shadow-tls`、`geoview`、`brook`、`haproxy` 等全部 PassWall 可选内核/插件
 - 自动依赖：`chinadns-ng`、`dns2socks`、`microsocks`、`tcping`、`ipt2socks`、`kmod-nft-socket/tproxy/nat` 等由 passwall 依赖带入
-- `passwall-full` 追加 `configs/passwall-full.config`，开启全部 INCLUDE 选项（Xray/SingBox/Shadowsocks-Rust/Shadow-TLS/Simple-Obfs/Hysteria/NaiveProxy/tuic/Brook/Haproxy/geoview/v2ray-plugin/xray-plugin），校验会确认这些包真的被选上
+- `passwall-full` 追加 `configs/passwall-full.config`，开启全部 INCLUDE 选项（Xray/SingBox/Shadowsocks-Rust/Shadow-TLS/Simple-Obfs/Hysteria/NaiveProxy/tuic/Haproxy/geoview/v2ray-plugin/xray-plugin（上游 Kconfig 没有定义 Brook 选项目前无法开启）），校验会确认这些包真的被选上
 - 校验：`verify-config.sh` 在 `passwall` 模式下会检查 `xray-core` 必须存在、其它内核不能出现
 
 ### 2. 取产物
