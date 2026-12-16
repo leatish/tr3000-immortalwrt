@@ -105,11 +105,8 @@ wg --version                # WireGuard 工具
 lsmod | grep -E 'bnep|btusb|bluetooth'
 ```
 
-## 起不来怎么办
 
-112M uboot 一般自带 Web 恢复页（TFTP 或直接上传），断电重进 bootloader 页面重刷即可，不需要拆机。真砖了再用 CH341A/SNAND 编程器。
-
-## 想改配置
+## 更改配置
 
 - 加减软件包：改 `configs/tr3000_112m.config`，push 即重编。
 - 换源码版本：改 `.github/workflows/build.yml` 里的 `REPO_COMMIT`（置空则跟 `openwrt-24.10` 分支最新）。
@@ -117,6 +114,5 @@ lsmod | grep -E 'bnep|btusb|bluetooth'
 
 ## 说明
 
-- 本仓库**不产出 uboot**。你已有 112M uboot，再刷官方 ubootmod 的 BL2/FIP 会与现有分区表冲突。
 - `mt76` 是开源驱动，802.11k/v/r、WPA3 依赖 `wpad-openssl`（已替换掉默认的 `wpad-basic-mbedtls`）。
 - 蓝牙 PAN 需要插 USB 蓝牙适配器；部分适配器要额外固件，刷完可 `opkg install` 对应 `*-firmware` 包。
